@@ -32,8 +32,9 @@ main{max-width:1060px;margin:16px auto;padding:0 12px;display:grid;grid-template
 .btn{background:var(--blue2);color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600}
 .btn:hover{background:var(--blue)}
 .btn.ghost{background:#e4e6eb;color:var(--text)}
+.btn.red{background:var(--red)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-input[type=text],textarea,select{width:100%;border:1px solid var(--line);border-radius:6px;padding:9px 10px;font:inherit;background:#fff}
+input[type=text],input[type=email],input[type=password],textarea,select{width:100%;border:1px solid var(--line);border-radius:6px;padding:9px 10px;font:inherit;background:#fff}
 textarea{resize:vertical;min-height:70px}
 .row{display:flex;gap:8px;align-items:center}
 .post .head{display:flex;gap:10px;align-items:center;margin-bottom:8px}
@@ -46,107 +47,84 @@ textarea{resize:vertical;min-height:70px}
 .acts button:hover{background:#f0f2f5}
 .acts button.on{color:var(--red)}
 .comments{margin-top:8px}
-.comment{background:#f0f2f5;border-radius:14px;padding:6px 12px;margin:4px 0;font-size:14px}
+.comment{background:#f0f2f5;border-radius:14px;padding:6px 12px;margin:4px 0;font-size:14px;word-wrap:break-word}
 .comment b{margin-right:4px}
+.comment .rp{float:right;border:0;background:none;color:var(--mute);font-size:12px}
 .match{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .match .info{flex:1;min-width:0}
 .match .n{font-weight:700}
 .match .sh{font-size:12px;color:var(--mute)}
 .bar-pct{height:5px;border-radius:3px;background:#eee;margin-top:3px;overflow:hidden}
 .bar-pct i{display:block;height:100%;background:var(--red)}
-.hidden-note{text-align:center;color:var(--mute);font-size:13px;padding:10px;border:1px dashed #c4c7cc;border-radius:8px;margin-bottom:12px}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
-/* landing */
-.hero{max-width:880px;margin:40px auto;padding:0 14px;display:grid;grid-template-columns:1.1fr 1fr;gap:30px;align-items:center}
+.hero{max-width:880px;margin:40px auto;padding:0 14px;display:grid;grid-template-columns:1.1fr 1fr;gap:30px;align-items:start}
 @media(max-width:800px){.hero{grid-template-columns:1fr}}
 .hero h1{font-size:30px;line-height:1.2;margin:0 0 10px;color:var(--blue)}
 .hero p{font-size:18px;color:#444}
-.picker{max-height:230px;overflow:auto;margin:8px 0}
+.picker{max-height:200px;overflow:auto;margin:8px 0}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:#e4e6eb;border-radius:6px;padding:8px;font-weight:600}
+.tabs button.on{background:var(--blue2);color:#fff}
+.field{margin-bottom:10px}
 footer{max-width:1060px;margin:20px auto 40px;padding:0 12px;color:var(--mute);font-size:12px;text-align:center}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s}
+footer a{color:var(--blue)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;z-index:30;max-width:90vw}
 .toast.show{opacity:1}
 .small{font-size:12px;color:var(--mute)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:20;padding:14px}
 .mdl{background:#fff;border-radius:10px;padding:18px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
-footer a{color:var(--blue)}
-.comment .rp{float:right;border:0;background:none;color:var(--mute);font-size:12px}
 .page{max-width:760px;margin:20px auto;padding:0 12px}
 .page h1{color:var(--blue);margin:0 0 12px}
 .page ul{padding-left:20px}
 .stat{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin:0 8px 8px 0;font-size:13px;color:var(--mute)}
 .stat b{display:block;font-size:20px;color:var(--text)}
-.btn.red{background:var(--red)}
+.notice{border:1px solid #f3b9b2;background:#fdecea;border-radius:8px;padding:12px;margin-bottom:12px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="empty" style="padding-top:80px">Loading…</div></div>
 <div class="toast" id="toast"></div>
 <footer>
   hatebook is a parody. Not affiliated with, endorsed by, or remotely as evil as any real social network.<br>
-  House rule: hate <b>things</b> (pineapple pizza, leaf blowers, "per my last email"), never <b>people or groups</b>.
-  Demo build: accounts and posts are stored only in your browser.<br>
-  <a href="#rules">Community rules</a> · <a href="#mod">Moderation</a> · <a href="#">Home</a>
+  House rule: hate <b>things</b> (pineapple pizza, leaf blowers, "per my last email"), never <b>people or groups</b>.<br>
+  <a href="#rules">Community rules</a> · <a href="#">Home</a>
 </footer>
 
 <script>
 (() => {
 "use strict";
 
-/* ---------- data ---------- */
+/* ---------- config ---------- */
+const SB_URL = "https://zpqitrghghwropupktgp.supabase.co";
+const SB_KEY = "sb_publishable_YkBvkaAKFSoLR2yNYM-G4A_uyMdhTZL"; // public by design; row-level security protects the data
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
 const HATES = ["Pineapple on pizza","Leaf blowers","Slow walkers","\"Per my last email\"","Mandatory fun","Autoplay videos","Cookie banners","Loud chewing","Printers","Group chats","Daylight saving time","Reply-all","Cilantro","Spoilers","Subscription fees","Parallel parking","Meetings that could be emails","Monday mornings","Pop-up ads","Self-checkout machines","Reclining airplane seats","Glitter","Hold music","Terms & conditions","Rush hour traffic","Lukewarm coffee","Captchas","Autocorrect","Unskippable ads","Tailgaters"];
 const COLORS = ["#c0392b","#d35400","#b8860b","#27ae60","#16a085","#2980b9","#8e44ad","#7f3c8d","#34495e","#c2185b"];
-const SEED = [
- {id:"u1",name:"Marge Pennington",hates:["Leaf blowers","Loud chewing","Daylight saving time","Pop-up ads"]},
- {id:"u2",name:"Dev Okonkwo",hates:["\"Per my last email\"","Reply-all","Meetings that could be emails","Monday mornings","Group chats"]},
- {id:"u3",name:"Tilly Brandt",hates:["Pineapple on pizza","Cilantro","Glitter","Lukewarm coffee"]},
- {id:"u4",name:"Ruben Castellanos",hates:["Slow walkers","Rush hour traffic","Tailgaters","Parallel parking"]},
- {id:"u5",name:"Priya Nambiar",hates:["Cookie banners","Captchas","Terms & conditions","Autoplay videos","Unskippable ads","Subscription fees"]},
- {id:"u6",name:"Gus Halvorsen",hates:["Printers","Hold music","Self-checkout machines","Autocorrect"]},
- {id:"u7",name:"Noor Aziz",hates:["Spoilers","Autoplay videos","Group chats","Reclining airplane seats"]},
- {id:"u8",name:"Colette Moreau",hates:["Mandatory fun","Meetings that could be emails","Monday mornings","Glitter"]},
- {id:"u9",name:"Walt Jablonski",hates:["Leaf blowers","Tailgaters","Daylight saving time","Self-checkout machines","Printers"]},
- {id:"u10",name:"Bea Lindqvist",hates:["Pineapple on pizza","Loud chewing","Cilantro","Slow walkers"]}
-];
-const POSTS0 = [
- {a:"u1",t:["Leaf blowers"],x:"It is 7:02 AM on a Sunday and my neighbor is moving air from one place to another place. Nothing has been accomplished. Nothing.",h:41,m:["Same. The sound is a personal attack."]},
- {a:"u2",t:["\"Per my last email\""],x:"Translation of 'per my last email': 'I wrote words and you chose not to read them, and I would like this on the record.'",h:128,m:["Add 'gentle reminder' and it becomes a threat."]},
- {a:"u3",t:["Pineapple on pizza"],x:"Fruit does not belong on a hot cheese disc. I will not be taking questions.",h:77,m:[]},
- {a:"u4",t:["Slow walkers"],x:"Three people walking side by side at the speed of continental drift. The sidewalk is not a social event.",h:64,m:["They always stop suddenly too."]},
- {a:"u5",t:["Cookie banners","Captchas"],x:"I clicked 'Reject all' and was shown a quiz about traffic lights. Which is it, internet.",h:203,m:["Is the bicycle's tire part of the bicycle? The stakes have never been higher."]},
- {a:"u6",t:["Printers"],x:"Printer says 'low on cyan'. I am printing a black and white document. This is a hostage situation.",h:95,m:["Printers can smell fear and deadlines."]},
- {a:"u7",t:["Spoilers"],x:"If your first reply under a trailer is the ending, you're not a person, you're a weather event.",h:58,m:[]},
- {a:"u8",t:["Mandatory fun"],x:"Today's team-building exercise: stand in a circle and say your favorite dessert. I'd like to go home now.",h:112,m:["Trust fall? In this economy?"]},
- {a:"u9",t:["Daylight saving time","Tailgaters"],x:"My car clock and my microwave clock disagree and one of them is lying to my face. Also the guy behind me is practically in my trunk.",h:36,m:[]},
- {a:"u10",t:["Loud chewing"],x:"Some people chew like they're being paid per decibel.",h:71,m:["I can hear this post."]}
-];
+const REASONS = {target:"Targets a person or group",threat:"Threat or violence",harass:"Harassment or doxxing",spam:"Spam or scam",other:"Something else"};
 
-/* ---------- state ---------- */
-const KEY="hatebook.v1";
-let S = load() || {me:null,posts:null,hated:{}};
-S.removed=S.removed||{};S.blocked=S.blocked||[];S.banned=S.banned||[];S.log=S.log||[];
-if(!S.reports){S.reports=[{id:"r1",post:"p5",comment:null,by:"u2",reason:"other",note:"Too relatable. Reporting out of jealousy.",ts:Date.now()-36e5,status:"open"}];}
-if(!S.posts){S.posts=POSTS0.map((p,i)=>({id:"p"+i,author:p.a,tags:p.t,text:p.x,hates:p.h,comments:p.m.map(c=>({by:"u"+(1+(i*3+2)%10),text:c})),ts:Date.now()-(i+1)*3600e3*3}));save();}
-function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const user=id=>id==="me"?{id:"me",name:S.me.name,hates:S.me.hates}:SEED.find(u=>u.id===id);
-const color=n=>COLORS[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
-const ini=n=>n.split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
-const av=(n,c="")=>`<div class="avatar ${c}" style="background:${color(n)}">${esc(ini(n))}</div>`;
-const norm=s=>s.trim().toLowerCase();
-function shared(u){const mine=new Set(S.me.hates.map(norm));return u.hates.filter(h=>mine.has(norm(h)))}
-function pct(u){const sh=shared(u).length;const un=new Set([...S.me.hates,...u.hates].map(norm)).size;return un?Math.round(sh/un*100):0}
-function ago(ts){const m=Math.floor((Date.now()-ts)/6e4);if(m<1)return"just now";if(m<60)return m+"m";const h=Math.floor(m/60);return h<24?h+"h":Math.floor(h/24)+"d"}
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
+/* ---------- small helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const color = n => COLORS[[...String(n)].reduce((a,c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const ini = n => String(n).split(/\s+/).map(w => w[0] || "").slice(0,2).join("").toUpperCase();
+const av = (n, c="") => `<div class="avatar ${c}" style="background:${color(n)}">${esc(ini(n))}</div>`;
+const norm = s => s.trim().toLowerCase();
+function ago(ts){const m=Math.floor((Date.now()-new Date(ts).getTime())/6e4);if(m<1)return"just now";if(m<60)return m+"m";const h=Math.floor(m/60);return h<24?h+"h":Math.floor(h/24)+"d"}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600)}
+function errMsg(e){
+  const m = (e && e.message) || String(e);
+  const i = m.indexOf("hatebook_rule:");
+  if (i >= 0) return m.slice(i + 14).trim();
+  if (/function .*does not exist|schema cache|Could not find the function/i.test(m)) return "The database isn't set up yet. Run upgrade.sql in Supabase.";
+  return m;
+}
 
-/* ---------- moderation ---------- */
-const REASONS={target:"Targets a person or group",threat:"Threat or violence",harass:"Harassment or doxxing",spam:"Spam or scam",other:"Something else"};
-// Heuristic filters. They catch the obvious cases; reports + human review catch the rest.
+/* ---------- client-side rule check (friendly first pass; the database enforces the real rules) ---------- */
 const GROUP=/\b(women|woman|men|girls?|boys?|blacks?|whites?|asians?|latinos?|latinas?|hispanics?|arabs?|jews?|jewish|muslims?|christians?|hindus?|sikhs?|buddhists?|atheists?|gays?|lesbians?|queers?|transgender|immigrants?|refugees?|disabled|autistic|elderly|old people|kids|children|boomers|millennials|mexicans?|chinese|indians?|russians?|ukrainians?|israelis?|palestinians?|americans?|europeans?|africans?)\b/i;
 const NEG=/\b(hate|hating|despise|loathe|disgusting|vermin|scum|trash|filth|animals|subhuman|deport|exterminate|eradicate|die|burn|hang|go back)\b/i;
 const THREAT=/\b(kill|murder|stab|shoot|beat (him|her|them) up|hurt (him|her|them)|i know where you live|find (him|her|them)|dox)\b/i;
-const AUTOHIDE=3; // open reports before a post is hidden for everyone pending review
 function checkText(t){
   for(const s of t.split(/[.!?\n]+/)){
     if(THREAT.test(s))return{title:"That sounds like a threat",msg:"hatebook doesn't allow threats or calls for violence, even as jokes. Hate the thing, not the person."};
@@ -155,6 +133,8 @@ function checkText(t){
   return null;
 }
 function badHate(v){return(GROUP.test(v)||THREAT.test(v))?{title:"Pick a thing, not people",msg:"Hates here have to be things, habits or situations. Groups of people are off limits. Try the annoying behavior instead."}:null}
+
+/* ---------- modal ---------- */
 function modal(html){
   const o=document.createElement("div");o.className="ov";
   o.innerHTML=`<div class="mdl">${html}</div>`;
@@ -166,68 +146,52 @@ function showBlock(b){
   const o=modal(`<h3 style="margin:0 0 8px">${esc(b.title)}</h3><p>${esc(b.msg)}</p><div class="row" style="justify-content:flex-end"><a class="small" href="#rules" style="margin-right:auto">Read the rules</a><button class="btn" id="ok">Got it, editing</button></div>`);
   o.querySelector("#ok").onclick=()=>o.remove();
 }
-function reportCount(p){return S.reports.filter(r=>r.post===p.id&&r.comment==null&&r.status==="open").length}
-function visible(p){
-  if(S.removed[p.id])return false;
-  if(S.reports.some(r=>r.post===p.id&&r.comment==null&&r.by==="me"))return false;
-  return reportCount(p)<AUTOHIDE;
+
+/* ---------- state ---------- */
+let me = null;            // {id,name,is_mod,is_banned,hates:[]}
+let feed = [], matches = [], comments = {};
+const openC = new Set();
+let pick = new Set(), authTab = "signup";
+
+async function loadMe(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ me = null; return; }
+  const uid = session.user.id;
+  const [p, h] = await Promise.all([
+    sb.from("profiles").select("id,display_name,is_moderator,is_banned").eq("id", uid).maybeSingle(),
+    sb.from("hates").select("label").eq("user_id", uid).order("label")
+  ]);
+  if(p.error || h.error){ me = {error: errMsg(p.error || h.error)}; return; }
+  if(!p.data){ me = {error: "Your account has no profile yet. Run upgrade.sql in Supabase (it adds the signup trigger), then sign up again."}; return; }
+  me = { id:uid, name:p.data.display_name, is_mod:p.data.is_moderator, is_banned:p.data.is_banned, hates:h.data.map(x=>x.label) };
 }
-function commentHidden(p,i){return S.reports.some(r=>r.post===p.id&&r.comment===i&&(r.by==="me"||r.status==="removed"))}
-function reportModal(p,ci){
-  const isC=ci!=null&&ci!=="";ci=isC?Number(ci):null;
-  const who=isC?p.comments[ci].by:p.author,txt=isC?p.comments[ci].text:p.text;
-  const o=modal(`<h3 style="margin:0 0 8px">Report ${isC?"comment":"post"}</h3>
-    <div class="small" style="margin-bottom:8px">${esc(user(who).name)}: “${esc(txt.slice(0,120))}”</div>
-    <select id="rr">${Object.entries(REASONS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
-    <textarea id="rn" placeholder="Anything else moderators should know? (optional)" maxlength="300" style="margin-top:8px"></textarea>
-    <label class="small" style="display:block;margin:8px 0"><input type="checkbox" id="rb"> Also block ${esc(user(who).name)}</label>
-    <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="rc">Cancel</button><button class="btn red" id="rs">Submit report</button></div>`);
-  o.querySelector("#rc").onclick=()=>o.remove();
-  o.querySelector("#rs").onclick=()=>{
-    S.reports.push({id:"r"+Date.now(),post:p.id,comment:ci,by:"me",reason:o.querySelector("#rr").value,note:o.querySelector("#rn").value.trim(),ts:Date.now(),status:"open"});
-    if(o.querySelector("#rb").checked&&who!=="me"&&!S.blocked.includes(who))S.blocked.push(who);
-    save();o.remove();draw();toast("Report sent. It's hidden for you while moderators review it.");
-  };
+
+/* ---------- pages ---------- */
+function headerHTML(extra=""){
+  return `<header><div class="bar"><div class="logo"><span class="dn">👍</span>hatebook</div><div class="sp"></div>${extra}</div></header>`;
 }
 function shell(inner){
-  $("#app").innerHTML=`<header><div class="bar"><div class="logo"><span class="dn">👍</span>hatebook</div><div class="sp"></div><a class="link" href="#" style="color:#fff">← Back to hatebook</a></div></header>${inner}`;
+  $("#app").innerHTML = headerHTML(`<a class="link" href="#" style="color:#fff">← Back to hatebook</a>`) + inner;
 }
+
 function rulesPage(){
   shell(`<div class="page"><div class="card"><h1>Community rules</h1>
   <p>hatebook runs on one idea: shared annoyance brings people together. It only works if the targets are <b>things</b>.</p>
   <h3>Allowed</h3><ul><li>Hating objects, habits, situations, foods, software, weather, bureaucracy</li><li>Complaining about a behavior ("people who stop suddenly on escalators")</li><li>Dramatic, over-the-top exaggeration about trivial things</li></ul>
   <h3>Not allowed</h3><ul><li>Hating people or groups: any race, religion, gender, orientation, nationality, disability, age or similar</li><li>Naming or describing private individuals in order to pile on</li><li>Threats, calls for violence, doxxing, harassment</li><li>Spam, scams, impersonation</li></ul>
-  <h3>How reporting works</h3><ul><li>Hit <b>⚑ Report</b> on any post or comment. It disappears for you immediately.</li><li>${AUTOHIDE} open reports on a post hides it for everyone until a moderator reviews it.</li><li>Moderators can dismiss a report, remove the content, or remove it and ban the author.</li><li>You can also block anyone from the report form.</li></ul>
-  <p class="small">Automatic filters stop obvious threats and people-targeting at post time. They are not perfect, which is why reports exist.</p></div></div>`);
-}
-function modPage(){
-  const open=S.reports.filter(r=>r.status==="open"),done=S.reports.filter(r=>r.status!=="open").sort((a,b)=>b.ts-a.ts).slice(0,10);
-  const cnt=s=>S.reports.filter(r=>r.status===s).length;
-  const target=r=>{const p=S.posts.find(x=>x.id===r.post);if(!p)return null;const c=r.comment!=null?p.comments[r.comment]:null;return{p,by:c?c.by:p.author,text:c?c.text:p.text,isC:!!c}};
-  const card=(r,actions)=>{const t=target(r);if(!t)return"";const u=user(t.by);
-    return `<div class="card"><div class="small">${esc(REASONS[r.reason])} · reported by ${esc(r.by==="me"?"you":user(r.by).name)} · ${ago(r.ts)}${t.isC?" · comment":""}${r.status!=="open"?" · <b>"+esc(r.status)+"</b>":""}</div>
-    <div class="head" style="margin-top:8px">${av(u.name,"sm")}<b>${esc(u.name)}</b></div><div class="body">${esc(t.text)}</div>${r.note?`<div class="small">Note: ${esc(r.note)}</div>`:""}${actions?`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost" data-r="${r.id}" data-do="dismiss">Dismiss</button><button class="btn red" data-r="${r.id}" data-do="remove">Remove</button>${t.by!=="me"?`<button class="btn red" data-r="${r.id}" data-do="ban">Remove + ban author</button>`:""}</div>`:""}</div>`};
-  shell(`<div class="page"><h1>Moderation queue</h1>
-  <div class="card small" style="border-color:#f3b9b2;background:#fdecea">Demo only: this page has no real access control and works on browser-local data. In production, gate it behind moderator accounts enforced on the server (see schema.sql).</div>
-  <div><span class="stat"><b>${open.length}</b>open</span><span class="stat"><b>${cnt("removed")+cnt("banned")}</b>removed</span><span class="stat"><b>${cnt("dismissed")}</b>dismissed</span><span class="stat"><b>${S.banned.length}</b>banned</span></div>
-  <div id="q">${open.length?open.map(r=>card(r,true)).join(""):`<div class="card empty">Queue is clear. Everyone is hating responsibly.</div>`}</div>
-  <h3 style="margin-top:20px;color:var(--mute)">RECENTLY RESOLVED</h3>${done.map(r=>card(r,false)).join("")||`<div class="small">Nothing yet.</div>`}</div>`);
-  $("#q").onclick=e=>{
-    const b=e.target.closest("button[data-do]");if(!b)return;
-    const r=S.reports.find(x=>x.id===b.dataset.r),t=target(r);if(!r||!t)return;
-    const status={dismiss:"dismissed",remove:"removed",ban:"banned"}[b.dataset.do];
-    S.reports.forEach(x=>{if(x.status==="open"&&x.post===r.post&&x.comment===r.comment)x.status=status});
-    if(status!=="dismissed"&&!t.isC)S.removed[t.p.id]=true;
-    if(status==="banned"&&t.by!=="me"&&!S.banned.includes(t.by))S.banned.push(t.by);
-    S.log.push({ts:Date.now(),report:r.id,action:status});save();modPage();toast("Report "+status+".");
-  };
+  <h3>How reporting works</h3><ul><li>Hit <b>⚑ Report</b> on any post or comment. It disappears for you immediately.</li><li>3 open reports on a post hides it for everyone until a moderator reviews it.</li><li>Moderators can dismiss a report, remove the content, or remove it and ban the author.</li><li>You can also block anyone from the report form.</li></ul>
+  <p class="small">Automatic filters stop obvious threats and people-targeting when you post. They are not perfect, which is why reports exist.</p></div></div>`);
 }
 
-/* ---------- landing ---------- */
-let pick=new Set();
+function fatal(msg){
+  $("#app").innerHTML = headerHTML(`<button class="link" id="out">Log out</button>`) +
+    `<div class="page"><div class="notice">${esc(msg)}</div></div>`;
+  $("#out").onclick = async()=>{await sb.auth.signOut();me=null;route()};
+}
+
+/* ----- landing / auth ----- */
 function landing(){
-  $("#app").innerHTML=`
-  <header><div class="bar"><div class="logo"><span class="dn">👍</span>hatebook</div></div></header>
+  $("#app").innerHTML = headerHTML() + `
   <div class="hero">
     <div>
       <h1>hatebook helps you connect with people who hate the same things you do.</h1>
@@ -235,15 +199,42 @@ function landing(){
       <p class="small">Parody site. Please hate things, not people.</p>
     </div>
     <div class="card">
-      <h3>Create your account</h3>
-      <input type="text" id="nm" placeholder="Your name" maxlength="40" style="margin-bottom:10px">
-      <div class="small">Pick at least 3 things you hate:</div>
-      <div class="picker" id="pk"></div>
-      <div class="row"><input type="text" id="cust" placeholder="Add your own hate…" maxlength="40"><button class="btn ghost" id="addc">Add</button></div>
-      <p><button class="btn" id="go" style="width:100%;margin-top:10px">Start hating</button></p>
-      <div class="small" id="cnt"></div>
+      <div class="tabs"><button id="tsu" class="${authTab==="signup"?"on":""}">Create account</button><button id="tli" class="${authTab==="login"?"on":""}">Log in</button></div>
+      <div id="authbox"></div>
     </div>
   </div>`;
+  $("#tsu").onclick=()=>{authTab="signup";landing()};
+  $("#tli").onclick=()=>{authTab="login";landing()};
+  authTab==="signup" ? signupForm() : loginForm();
+}
+
+function loginForm(){
+  $("#authbox").innerHTML = `
+    <div class="field"><input type="email" id="em" placeholder="Email" autocomplete="email"></div>
+    <div class="field"><input type="password" id="pw" placeholder="Password" autocomplete="current-password"></div>
+    <button class="btn" id="go" style="width:100%">Log in</button>
+    <div class="small" id="msg" style="margin-top:8px"></div>`;
+  const go = async()=>{
+    const email=$("#em").value.trim(), password=$("#pw").value;
+    if(!email||!password) return ($("#msg").textContent="Enter your email and password.");
+    $("#go").disabled=true;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if(error){ $("#go").disabled=false; return ($("#msg").textContent=error.message); }
+    await start();
+  };
+  $("#go").onclick=go; $("#pw").onkeydown=e=>{if(e.key==="Enter")go()};
+}
+
+function signupForm(){
+  $("#authbox").innerHTML = `
+    <div class="field"><input type="text" id="nm" placeholder="Display name" maxlength="40"></div>
+    <div class="field"><input type="email" id="em" placeholder="Email" autocomplete="email"></div>
+    <div class="field"><input type="password" id="pw" placeholder="Password (8+ characters)" autocomplete="new-password"></div>
+    <div class="small">Pick at least 3 things you hate:</div>
+    <div class="picker" id="pk"></div>
+    <div class="row"><input type="text" id="cust" placeholder="Add your own hate…" maxlength="40"><button class="btn ghost" id="addc">Add</button></div>
+    <p><button class="btn" id="go" style="width:100%">Start hating</button></p>
+    <div class="small" id="cnt"></div><div class="small" id="msg"></div>`;
   const render=()=>{
     const all=[...new Set([...HATES,...pick])];
     $("#pk").innerHTML=all.map(h=>`<span class="chip pick ${pick.has(h)?"on":""}" data-h="${esc(h)}">${esc(h)}</span>`).join("");
@@ -252,22 +243,27 @@ function landing(){
   };
   render();
   $("#pk").onclick=e=>{const h=e.target.dataset.h;if(!h)return;pick.has(h)?pick.delete(h):pick.add(h);render()};
-  const addc=()=>{const v=$("#cust").value.trim();if(v){const b=badHate(v);if(b)return showBlock(b);pick.add(v);$("#cust").value="";render()}};
+  const addc=()=>{const v=$("#cust").value.trim();if(!v)return;const b=badHate(v);if(b)return showBlock(b);pick.add(v);$("#cust").value="";render()};
   $("#addc").onclick=addc;$("#cust").onkeydown=e=>{if(e.key==="Enter")addc()};
-  $("#go").onclick=()=>{
-    const name=$("#nm").value.trim()||"Anonymous Hater";
-    S.me={name,hates:[...pick]};save();home();
+  $("#go").onclick=async()=>{
+    const name=$("#nm").value.trim(), email=$("#em").value.trim(), password=$("#pw").value;
+    if(!name) return ($("#msg").textContent="Pick a display name.");
+    if(!email) return ($("#msg").textContent="Enter your email.");
+    if(password.length<8) return ($("#msg").textContent="Password needs at least 8 characters.");
+    $("#go").disabled=true; $("#msg").textContent="Creating account…";
+    const { data, error } = await sb.auth.signUp({ email, password,
+      options:{ data:{ display_name:name, hates:[...pick] }, emailRedirectTo: location.origin } });
+    if(error){ $("#go").disabled=false; return ($("#msg").textContent=errMsg(error)); }
+    if(data.session){ pick=new Set(); return start(); }
+    $("#authbox").innerHTML = `<h3 style="margin:0 0 8px">Check your email</h3><p>We sent a confirmation link to <b>${esc(email)}</b>. Click it, then come back and log in.</p>`;
   };
 }
 
-/* ---------- home ---------- */
+/* ----- home ----- */
 function home(){
-  if(!S.me)return landing();
-  $("#app").innerHTML=`
-  <header><div class="bar">
-    <div class="logo"><span class="dn">👍</span>hatebook</div><div class="sp"></div>
-    <div class="me">${av(S.me.name,"sm")}<b>${esc(S.me.name)}</b><button class="link" id="out">Log out</button></div>
-  </div></header>
+  $("#app").innerHTML = headerHTML(`
+    ${me.is_mod?`<a class="link" href="#mod" style="color:#fff">Moderation</a>`:""}
+    <div class="me">${av(me.name,"sm")}<b>${esc(me.name)}</b><button class="link" id="out">Log out</button></div>`) + `
   <main>
     <aside class="side">
       <div class="card"><h3>Your hates</h3><div id="myh"></div>
@@ -278,72 +274,179 @@ function home(){
     </aside>
     <section>
       <div class="card">
-        <textarea id="px" placeholder="What are you hating on today, ${esc(S.me.name.split(" ")[0])}?" maxlength="500"></textarea>
+        <textarea id="px" placeholder="What are you hating on today, ${esc(me.name.split(" ")[0])}?" maxlength="500"></textarea>
         <div class="small" style="margin-top:4px">Hate things, not people. <a href="#rules">Rules</a></div>
         <div class="row" style="margin-top:8px"><select id="pt"></select><button class="btn" id="pb">Post</button></div>
       </div>
-      <div id="hid"></div>
-      <div id="feed"></div>
+      <div id="feed"><div class="empty">Loading…</div></div>
     </section>
     <aside class="side"><div class="card"><h3>People who hate like you</h3><div id="mt"></div></div>
-      <div class="card"><h3>Not shown</h3><p class="small" id="nsh"></p></div></aside>
+      <div class="card"><h3>Not shown</h3><p class="small">Everyone who doesn't hate anything you hate is hidden from you, and you from them. Good riddance.</p></div></aside>
   </main>`;
-  $("#out").onclick=()=>{S.me=null;pick=new Set();save();landing()};
-  const addHate=()=>{const v=$("#nh").value.trim();if(!v)return;const bh=badHate(v);if(bh)return showBlock(bh);if(!S.me.hates.some(h=>norm(h)===norm(v)))S.me.hates.push(v);save();home()};
+
+  $("#out").onclick=async()=>{await sb.auth.signOut();me=null;pick=new Set();route()};
+
+  const addHate=async()=>{
+    const v=$("#nh").value.trim();if(!v)return;
+    const b=badHate(v);if(b)return showBlock(b);
+    if(me.hates.some(h=>norm(h)===norm(v)))return toast("You already hate that.");
+    const {error}=await sb.from("hates").insert({user_id:me.id,label:v.slice(0,40)});
+    if(error)return toast(errMsg(error));
+    $("#nh").value="";await refresh();
+  };
   $("#nhb").onclick=addHate;$("#nh").onkeydown=e=>{if(e.key==="Enter")addHate()};
-  $("#pb").onclick=()=>{
+
+  $("#myh").onclick=async e=>{
+    const r=e.target.dataset.r;if(r==null)return;
+    const {error}=await sb.from("hates").delete().eq("user_id",me.id).eq("label",r);
+    if(error)return toast(errMsg(error));
+    await refresh();
+  };
+
+  $("#pb").onclick=async()=>{
     const x=$("#px").value.trim();if(!x)return toast("Say what you hate first.");
     const bad=checkText(x);if(bad)return showBlock(bad);
-    S.posts.unshift({id:"p"+Date.now(),author:"me",tags:$("#pt").value?[$("#pt").value]:[],text:x,hates:0,comments:[],ts:Date.now()});save();draw();$("#px").value="";toast("Posted. The haters will find you.");
+    $("#pb").disabled=true;
+    const {error}=await sb.from("posts").insert({author_id:me.id,topic:$("#pt").value||null,body:x});
+    $("#pb").disabled=false;
+    if(error){const m=errMsg(error);return m.length<120?showBlock({title:"Can't post that",msg:m}):toast(m)}
+    $("#px").value="";toast("Posted. The haters will find you.");await refresh();
   };
+
+  $("#feed").onclick=async e=>{
+    const b=e.target.closest("button[data-a]");if(!b)return;
+    const id=b.dataset.p,a=b.dataset.a;
+    if(a==="report")return reportModal(id,b.dataset.c||null);
+    if(a==="hate"){
+      const p=feed.find(x=>x.f_id===id);if(!p)return;
+      const {error}=p.f_mine
+        ? await sb.from("reactions").delete().eq("post_id",id).eq("user_id",me.id)
+        : await sb.from("reactions").insert({post_id:id,user_id:me.id});
+      if(error)return toast(errMsg(error));
+      return refresh();
+    }
+    if(a==="cm"){
+      const el=document.getElementById("c-"+id);el.hidden=!el.hidden;
+      el.hidden?openC.delete(id):openC.add(id);
+      if(!el.hidden)el.querySelector("input").focus();return;
+    }
+    if(a==="send"){
+      const inp=document.querySelector("#c-"+id+" input");const v=inp.value.trim();if(!v)return;
+      const bad=checkText(v);if(bad)return showBlock(bad);
+      b.disabled=true;
+      const {error}=await sb.from("comments").insert({post_id:id,author_id:me.id,body:v});
+      b.disabled=false;
+      if(error){const m=errMsg(error);return m.length<120?showBlock({title:"Can't post that",msg:m}):toast(m)}
+      openC.add(id);return refresh();
+    }
+  };
+  $("#feed").onkeydown=e=>{if(e.key==="Enter"&&e.target.matches("input[data-p]")){e.target.closest(".post").querySelector("button[data-a=send]").click()}};
+
+  refresh();
+}
+
+async function refresh(){
+  const [f,m,h]=await Promise.all([
+    sb.rpc("get_feed"), sb.rpc("get_matches"),
+    sb.from("hates").select("label").eq("user_id",me.id).order("label")
+  ]);
+  const err=f.error||m.error||h.error;
+  if(err){$("#feed").innerHTML=`<div class="notice">${esc(errMsg(err))}</div>`;return}
+  feed=f.data||[];matches=m.data||[];me.hates=(h.data||[]).map(x=>x.label);
+  comments={};
+  if(feed.length){
+    const c=await sb.rpc("get_comments",{p_posts:feed.map(p=>p.f_id)});
+    if(c.error){$("#feed").innerHTML=`<div class="notice">${esc(errMsg(c.error))}</div>`;return}
+    for(const x of c.data||[])(comments[x.c_post]=comments[x.c_post]||[]).push(x);
+  }
   draw();
 }
+
 function draw(){
-  const me=S.me;
   $("#myh").innerHTML=me.hates.map(h=>`<span class="chip mine">${esc(h)}<button data-r="${esc(h)}" title="Stop hating">×</button></span>`).join("")||`<span class="small">You hate nothing. Suspicious.</span>`;
-  $("#myh").onclick=e=>{const r=e.target.dataset.r;if(r==null)return;me.hates=me.hates.filter(h=>h!==r);save();home()};
   $("#pt").innerHTML=`<option value="">No topic</option>`+me.hates.map(h=>`<option>${esc(h)}</option>`).join("");
-
-  const matches=SEED.map(u=>({u,sh:shared(u),p:pct(u)})).filter(m=>m.sh.length&&!S.blocked.includes(m.u.id)&&!S.banned.includes(m.u.id)).sort((a,b)=>b.sh.length-a.sh.length||b.p-a.p);
-  const okIds=new Set(matches.map(m=>m.u.id));okIds.add("me");
-  $("#mt").innerHTML=matches.length?matches.map(m=>`<div class="match">${av(m.u.name,"sm")}<div class="info"><div class="n">${esc(m.u.name)}</div>
-    <div class="sh">Both hate: ${m.sh.map(esc).join(", ")}</div><div class="bar-pct"><i style="width:${Math.max(m.p,6)}%"></i></div></div></div>`).join(""):`<div class="empty">Nobody hates what you hate. A rare and lonely achievement.</div>`;
-  const hiddenUsers=SEED.length-matches.length;
-  $("#nsh").textContent=hiddenUsers+" of "+SEED.length+" demo users are hidden because they don't hate anything you hate. Good riddance.";
-
-  const live=S.posts.filter(visible),vis=live.filter(p=>okIds.has(p.author)),hid=live.length-vis.length;
-  $("#hid").innerHTML=hid?`<div class="hidden-note">${hid} post${hid>1?"s":""} hidden from people who don't share your hatreds.</div>`:"";
-  $("#feed").innerHTML=vis.length?vis.map(postHTML).join(""):`<div class="card empty">Your feed is empty. Pick some hates on the left to find your people.</div>`;
-
-  const counts={};vis.forEach(p=>p.tags.forEach(t=>counts[t]=(counts[t]||0)+p.hates+1));
+  $("#mt").innerHTML=matches.length?matches.map(x=>`<div class="match">${av(x.m_name,"sm")}<div class="info"><div class="n">${esc(x.m_name)}</div>
+    <div class="sh">Both hate: ${x.m_shared.map(esc).join(", ")}</div><div class="bar-pct"><i style="width:${Math.max(x.m_pct,6)}%"></i></div></div></div>`).join("")
+    :`<div class="empty">Nobody hates what you hate yet. A rare and lonely achievement.</div>`;
+  $("#feed").innerHTML=feed.length?feed.map(postHTML).join(""):`<div class="card empty">Nothing here yet. Post something you hate, or add more hates on the left to find your people.</div>`;
+  const counts={};feed.forEach(p=>{if(p.f_topic)counts[p.f_topic]=(counts[p.f_topic]||0)+Number(p.f_hates)+1});
   $("#trend").innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([t,c],i)=>`<div style="margin-bottom:6px"><b>${i+1}.</b> ${esc(t)} <span class="small">· ${c} haters</span></div>`).join("")||`<span class="small">Nothing trending. Everyone's calm. Disgusting.</span>`;
-
-  $("#feed").onclick=e=>{
-    const b=e.target.closest("button[data-a]");if(!b)return;
-    const p=S.posts.find(x=>x.id===b.dataset.p);if(!p)return;
-    if(b.dataset.a==="report")return reportModal(p,b.dataset.c);
-    if(b.dataset.a==="hate"){const on=S.hated[p.id];S.hated[p.id]=!on;p.hates+=on?-1:1;save();draw()}
-    if(b.dataset.a==="cm"){const el=document.getElementById("c-"+p.id);el.hidden=!el.hidden;if(!el.hidden)el.querySelector("input").focus()}
-    if(b.dataset.a==="send"){const inp=document.querySelector("#c-"+p.id+" input");const v=inp.value.trim();if(v){p.comments.push({by:"me",text:v});save();draw();document.getElementById("c-"+p.id).hidden=false}}
-  };
-  $("#feed").onkeydown=e=>{if(e.key==="Enter"&&e.target.matches("input[data-p]")){e.target.closest(".post").querySelector('button[data-a=send]').click()}};
 }
+
 function postHTML(p){
-  const u=user(p.author),mine=!!S.hated[p.id];
-  const sh=p.author==="me"?"":shared(u).length;
-  return `<div class="card post"><div class="head">${av(u.name)}<div><div class="name">${esc(u.name)}${p.author==="me"?"":` <span class="chip tag" style="margin:0 0 0 4px">${sh} shared hate${sh>1?"s":""}</span>`}</div><div class="meta">${ago(p.ts)} · hating on ${p.tags.length?p.tags.map(esc).join(", "):"life in general"}</div></div></div>
-  <div class="body">${esc(p.text)}</div>
-  <div class="stats"><span>👎 ${p.hates}${mine?" (including you)":""}</span><span>${p.comments.length} comment${p.comments.length===1?"":"s"}</span></div>
-  <div class="acts"><button class="${mine?"on":""}" data-a="hate" data-p="${p.id}">👎 Hate</button><button data-a="cm" data-p="${p.id}">💬 Whine</button>${p.author==="me"?"":`<button data-a="report" data-p="${p.id}" title="Report this post">⚑ Report</button>`}</div>
-  <div class="comments" id="c-${p.id}" ${p.comments.length?"":"hidden"}>
-    ${p.comments.map((c,i)=>commentHidden(p,i)?"":`<div class="comment">${c.by==="me"?"":`<button class="rp" data-a="report" data-p="${p.id}" data-c="${i}" title="Report comment">⚑</button>`}<b>${esc(user(c.by).name)}</b>${esc(c.text)}</div>`).join("")}
-    <div class="row" style="margin-top:6px"><input type="text" data-p="${p.id}" placeholder="Agree angrily…" maxlength="200"><button class="btn" data-a="send" data-p="${p.id}">Send</button></div>
+  const mine=p.f_author===me.id,cms=comments[p.f_id]||[],open=openC.has(p.f_id)||cms.length>0;
+  return `<div class="card post"><div class="head">${av(p.f_name)}<div><div class="name">${esc(p.f_name)}${mine?"":` <span class="chip tag" style="margin:0 0 0 4px">${p.f_shared} shared hate${p.f_shared===1?"":"s"}</span>`}</div><div class="meta">${ago(p.f_created)} · hating on ${p.f_topic?esc(p.f_topic):"life in general"}</div></div></div>
+  <div class="body">${esc(p.f_body)}</div>
+  <div class="stats"><span>👎 ${Number(p.f_hates)}${p.f_mine?" (including you)":""}</span><span>${cms.length} comment${cms.length===1?"":"s"}</span></div>
+  <div class="acts"><button class="${p.f_mine?"on":""}" data-a="hate" data-p="${p.f_id}">👎 Hate</button><button data-a="cm" data-p="${p.f_id}">💬 Whine</button>${mine?"":`<button data-a="report" data-p="${p.f_id}" title="Report this post">⚑ Report</button>`}</div>
+  <div class="comments" id="c-${p.f_id}" ${open?"":"hidden"}>
+    ${cms.map(c=>`<div class="comment">${c.c_author===me.id?"":`<button class="rp" data-a="report" data-p="${p.f_id}" data-c="${c.c_id}" title="Report comment">⚑</button>`}<b>${esc(c.c_name)}</b>${esc(c.c_body)}</div>`).join("")}
+    <div class="row" style="margin-top:6px"><input type="text" data-p="${p.f_id}" placeholder="Agree angrily…" maxlength="200"><button class="btn" data-a="send" data-p="${p.f_id}">Send</button></div>
   </div></div>`;
 }
 
-function route(){const h=location.hash;if(h==="#mod")return modPage();if(h==="#rules")return rulesPage();home()}
+function reportModal(postId,commentId){
+  const p=feed.find(x=>x.f_id===postId);if(!p)return;
+  const c=commentId?(comments[postId]||[]).find(x=>x.c_id===commentId):null;
+  const who=c?c.c_name:p.f_name, whoId=c?c.c_author:p.f_author, txt=c?c.c_body:p.f_body;
+  const o=modal(`<h3 style="margin:0 0 8px">Report ${c?"comment":"post"}</h3>
+    <div class="small" style="margin-bottom:8px">${esc(who)}: “${esc(txt.slice(0,120))}”</div>
+    <select id="rr">${Object.entries(REASONS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
+    <textarea id="rn" placeholder="Anything else moderators should know? (optional)" maxlength="300" style="margin-top:8px"></textarea>
+    <label class="small" style="display:block;margin:8px 0"><input type="checkbox" id="rb"> Also block ${esc(who)}</label>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="rc">Cancel</button><button class="btn red" id="rs">Submit report</button></div>`);
+  o.querySelector("#rc").onclick=()=>o.remove();
+  o.querySelector("#rs").onclick=async()=>{
+    const row={reporter_id:me.id,reason:o.querySelector("#rr").value,note:o.querySelector("#rn").value.trim()||null};
+    if(c)row.comment_id=c.c_id;else row.post_id=p.f_id;
+    o.querySelector("#rs").disabled=true;
+    const {error}=await sb.from("reports").insert(row);
+    if(error&&error.code!=="23505"){o.querySelector("#rs").disabled=false;return toast(errMsg(error))}
+    if(o.querySelector("#rb").checked&&whoId!==me.id){
+      const b=await sb.from("blocks").upsert({blocker_id:me.id,blocked_id:whoId});
+      if(b.error)toast(errMsg(b.error));
+    }
+    o.remove();toast("Report sent. It's hidden for you while moderators review it.");await refresh();
+  };
+}
+
+/* ----- moderation ----- */
+async function modPage(){
+  shell(`<div class="page"><h1>Moderation queue</h1><div class="empty">Loading…</div></div>`);
+  if(!me.is_mod)return shell(`<div class="page"><h1>Moderation queue</h1><div class="notice">Moderators only.</div></div>`);
+  const [q,st]=await Promise.all([sb.rpc("get_mod_queue"),sb.from("reports").select("status")]);
+  if(q.error)return shell(`<div class="page"><h1>Moderation queue</h1><div class="notice">${esc(errMsg(q.error))}</div></div>`);
+  const tally={open:0,dismissed:0,removed:0,banned:0};(st.data||[]).forEach(r=>{tally[r.status]=(tally[r.status]||0)+1});
+  const items=q.data||[];
+  shell(`<div class="page"><h1>Moderation queue</h1>
+    <div><span class="stat"><b>${tally.open}</b>open</span><span class="stat"><b>${tally.removed}</b>removed</span><span class="stat"><b>${tally.dismissed}</b>dismissed</span><span class="stat"><b>${tally.banned}</b>banned</span></div>
+    <div id="q">${items.length?items.map(r=>`<div class="card"><div class="small">${esc(REASONS[r.q_reason]||r.q_reason)} · reported by ${esc(r.q_reporter)} · ${ago(r.q_created)}${r.q_comment?" · comment":""}</div>
+      <div class="post"><div class="head" style="margin-top:8px">${av(r.q_author_name,"sm")}<b>${esc(r.q_author_name)}</b></div><div class="body">${esc(r.q_text)}</div></div>
+      ${r.q_note?`<div class="small">Note: ${esc(r.q_note)}</div>`:""}
+      <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost" data-r="${r.q_id}" data-do="dismissed">Dismiss</button><button class="btn red" data-r="${r.q_id}" data-do="removed">Remove</button><button class="btn red" data-r="${r.q_id}" data-do="banned">Remove + ban author</button></div></div>`).join(""):`<div class="card empty">Queue is clear. Everyone is hating responsibly.</div>`}</div></div>`);
+  const qe=$("#q");if(qe)qe.onclick=async e=>{
+    const b=e.target.closest("button[data-do]");if(!b)return;
+    b.disabled=true;
+    const {error}=await sb.rpc("resolve_report",{p_report:b.dataset.r,p_action:b.dataset.do});
+    if(error){b.disabled=false;return toast(errMsg(error))}
+    toast("Report "+b.dataset.do+".");modPage();
+  };
+}
+
+/* ---------- routing ---------- */
+function route(){
+  const h=location.hash;
+  if(h==="#rules")return rulesPage();
+  if(!me)return landing();
+  if(me.error)return fatal(me.error);
+  if(me.is_banned)return fatal("This account has been banned for breaking the community rules.");
+  if(h==="#mod")return modPage();
+  home();
+}
+async function start(){await loadMe();route()}
 window.addEventListener("hashchange",route);
-route();
+sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_OUT"&&me){me=null;route()}});
+start();
 })();
 </script>
 </body>
