@@ -134,7 +134,7 @@ function errMsg(e){
 }
 
 /* ---------- client-side rule check (friendly first pass; the database enforces the real rules) ---------- */
-const GROUP=/\b(women|woman|men|girls?|boys?|blacks?|whites?|asians?|latinos?|latinas?|hispanics?|arabs?|jews?|jewish|muslims?|christians?|hindus?|sikhs?|buddhists?|atheists?|gays?|lesbians?|queers?|transgender|immigrants?|refugees?|disabled|autistic|elderly|old people|kids|children|boomers|millennials|mexicans?|chinese|indians?|russians?|ukrainians?|israelis?|palestinians?|americans?|europeans?|africans?)\b/i;
+const GROUP=/\b(women|woman|men|girls?|boys?|blacks|black (people|men|women|guys|folks)|whites|white (people|men|women|guys|folks)|asians|latinos?|latinas?|hispanics?|arabs?|jews?|jewish|muslims?|christians?|hindus?|sikhs?|buddhists?|atheists?|gays?|lesbians?|queers?|transgender|immigrants?|refugees?|disabled (people|folks|persons|kids)|autistic (people|folks|kids)|elderly|old people|kids|children|boomers|millennials|mexicans|chinese people|indians|russians|ukrainians|israelis|palestinians|americans|europeans|africans)\b/i;
 const NEG=/\b(hate|hating|despise|loathe|disgusting|vermin|scum|trash|filth|animals|subhuman|deport|exterminate|eradicate|die|burn|hang|go back)\b/i;
 const THREAT=/\b(kill|murder|stab|shoot|beat (him|her|them) up|hurt (him|her|them)|i know where you live|find (him|her|them)|dox)\b/i;
 function checkText(t){
