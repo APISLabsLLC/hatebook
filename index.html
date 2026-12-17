@@ -30,6 +30,10 @@ main{max-width:1060px;margin:16px auto;padding:0 12px;display:grid;grid-template
 .chip.pick{cursor:pointer;user-select:none}
 .chip.mine[data-t]{cursor:pointer}
 .chip.mine.sel{background:var(--red);border-color:var(--red);color:#fff}
+.ad{border-style:dashed}
+.ad .adl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#777;margin-bottom:6px}
+.ad a.adt{font-weight:700;color:var(--blue);text-decoration:none;display:block;margin-bottom:4px}
+.ad a.adt:hover{text-decoration:underline}
 .trow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px}
 .mini{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;font-size:12px;cursor:pointer;color:var(--blue)}
 .chip.pick.on{background:var(--red);border-color:var(--red);color:#fff}
@@ -155,7 +159,24 @@ function showBlock(b){
 /* ---------- state ---------- */
 let me = null;            // {id,name,is_mod,is_banned,hates:[]}
 let feed = [], matches = [], comments = {};
-let trends = [], hiddenCount = null, topic = null;   // topic: null = not chosen yet
+let trends = [], hiddenCount = null, topic = null;
+/* ---------- the one and only ad slot ----------
+   Direct-sold / house sponsor card: plain text + link, no third-party scripts, no tracking.
+   Set enabled:true and fill in your own text and link. One slot, never inside the feed. */
+const AD = {
+  enabled: false,
+  label: "Sponsored",
+  title: "Your product here. Pop-up-free, we promise.",
+  text: "Reach people who complain about everything. They read every word.",
+  url: "mailto:YOU@EXAMPLE.COM?subject=Advertise%20on%20hatebook",
+  cta: "Advertise on hatebook"
+};
+function renderAd(){
+  const el=document.getElementById("ad");if(!el)return;
+  if(!AD.enabled){el.hidden=true;return}
+  el.hidden=false;
+  el.innerHTML=`<div class="adl">${esc(AD.label)}</div><a class="adt" href="${esc(AD.url)}" target="_blank" rel="sponsored noopener noreferrer">${esc(AD.title)}</a><p class="small">${esc(AD.text)}</p><a class="small" href="${esc(AD.url)}" target="_blank" rel="sponsored noopener noreferrer">${esc(AD.cta)} →</a>`;
+}   // topic: null = not chosen yet
 const openC = new Set();
 let pick = new Set(), authTab = "signup";
 
@@ -287,7 +308,8 @@ function home(){
       <div id="feed"><div class="empty">Loading…</div></div>
     </section>
     <aside class="side"><div class="card"><h3>People who hate like you</h3><div id="mt"></div></div>
-      <div class="card"><h3>Not shown</h3><div id="ns"></div></div></aside>
+      <div class="card"><h3>Not shown</h3><div id="ns"></div></div>
+      <div class="card ad" id="ad" hidden></div></aside>
   </main>`;
 
   $("#out").onclick=async()=>{await sb.auth.signOut();me=null;pick=new Set();route()};
@@ -396,6 +418,7 @@ function draw(){
         ?`<p class="small"><b>${hiddenCount}</b> ${hiddenCount===1?"person is":"people are"} happily enjoying things you hate. You'll never meet them. Good riddance.</p>`
         :`<p class="small">Nobody is hidden from you yet. Everyone here hates something you hate. Suspiciously harmonious.</p>`)
     +(sug.length?`<p class="small" style="margin:8px 0 4px">Hate one of these to find more of your people:</p>`+sug.map(x=>`<span class="chip pick" data-add="${esc(x.label)}">+ ${esc(x.label)}</span>`).join(""):"");
+  renderAd();
 }
 
 function postHTML(p){
