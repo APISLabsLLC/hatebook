@@ -30,12 +30,15 @@ main{max-width:1060px;margin:16px auto;padding:0 12px;display:grid;grid-template
 .chip.pick{cursor:pointer;user-select:none}
 .chip.mine[data-t]{cursor:pointer}
 .chip.mine.sel{background:var(--red);border-color:var(--red);color:#fff}
+.cb{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1c1e21;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:13px}
+.cb a{color:#9ec1ff}
+.cbb{display:flex;gap:8px}
 .ad{border-style:dashed}
 .ad .adl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#777;margin-bottom:6px}
 .ad a.adt{font-weight:700;color:var(--blue);text-decoration:none;display:block;margin-bottom:4px}
 .ad a.adt:hover{text-decoration:underline}
 .trow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px}
-.mini{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;font-size:12px;cursor:pointer;color:var(--blue)}
+.mini{white-space:nowrap;flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;font-size:12px;cursor:pointer;color:var(--blue)}
 .chip.pick.on{background:var(--red);border-color:var(--red);color:#fff}
 .btn{background:var(--blue2);color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600}
 .btn:hover{background:var(--blue)}
@@ -96,7 +99,7 @@ footer a{color:var(--blue)}
 <footer>
   hatebook is a parody. Not affiliated with, endorsed by, or remotely as evil as any real social network.<br>
   House rule: hate <b>things</b> (pineapple pizza, leaf blowers, "per my last email"), never <b>people or groups</b>.<br>
-  <a href="#rules">Community rules</a> · <a href="#">Home</a>
+  <a href="#rules">Community rules</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="#" data-cookies>Cookie choices</a> · <a href="#">Home</a>
 </footer>
 
 <script>
@@ -171,7 +174,44 @@ const AD = {
   url: "mailto:YOU@EXAMPLE.COM?subject=Advertise%20on%20hatebook",
   cta: "Advertise on hatebook"
 };
+/* ---------- ad network (Google AdSense shown; fill in after approval) ----------
+   Leave client/slot empty until your account is approved. The ad script is NOT loaded until the
+   visitor accepts ads in the banner below.
+   EEA/UK visitors: Google requires its own certified consent tool. If you use AdSense, turn on
+   "Privacy & messaging" in the AdSense dashboard and set CONSENT_BANNER=false so you don't show two banners. */
+const ADSENSE = { client: "", slot: "" };   // e.g. client:"ca-pub-1234567890123456", slot:"1234567890"
+const CONSENT_BANNER = true;
+function consent(){try{return localStorage.getItem("hb_consent")}catch{return null}}
+function setConsent(v){
+  try{localStorage.setItem("hb_consent",v)}catch{}
+  const b=document.getElementById("cb");if(b)b.remove();
+  renderNetworkAd();
+}
+function showConsent(){
+  if(document.getElementById("cb"))return;
+  const d=document.createElement("div");d.id="cb";d.className="cb";
+  d.innerHTML=`<span>We use essential cookies to keep you logged in. With your OK, our advertising partner may also set cookies to show ads. <a href="/privacy.html">Privacy policy</a></span><span class="cbb"><button class="btn ghost" id="cbe">Essential only</button><button class="btn" id="cba">Accept ads</button></span>`;
+  document.body.appendChild(d);
+  d.querySelector("#cbe").onclick=()=>setConsent("essential");
+  d.querySelector("#cba").onclick=()=>setConsent("all");
+}
+if(CONSENT_BANNER && consent()===null) showConsent();
+document.addEventListener("click",e=>{if(e.target.closest("[data-cookies]")){e.preventDefault();showConsent()}});
+function renderNetworkAd(){
+  const el=document.getElementById("adn");
+  if(!el||!ADSENSE.client||!ADSENSE.slot||el.dataset.loaded)return;
+  if(CONSENT_BANNER && consent()!=="all")return;
+  el.hidden=false;el.dataset.loaded="1";
+  el.innerHTML=`<div class="adl">Advertisement</div><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(ADSENSE.client)}" data-ad-slot="${esc(ADSENSE.slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  const push=()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch{}};
+  if(window.__adsScript){push();return}
+  window.__adsScript=true;
+  const sc=document.createElement("script");sc.async=true;sc.crossOrigin="anonymous";
+  sc.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client="+encodeURIComponent(ADSENSE.client);
+  sc.onload=push;document.head.appendChild(sc);
+}
 function renderAd(){
+  renderNetworkAd();
   const el=document.getElementById("ad");if(!el)return;
   if(!AD.enabled){el.hidden=true;return}
   el.hidden=false;
@@ -260,6 +300,7 @@ function signupForm(){
     <div class="small">Pick at least 3 things you hate:</div>
     <div class="picker" id="pk"></div>
     <div class="row"><input type="text" id="cust" placeholder="Add your own hate…" maxlength="40"><button class="btn ghost" id="addc">Add</button></div>
+    <label class="small" style="display:block;margin:8px 0"><input type="checkbox" id="ok18"> I am 18 or older and agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label>
     <p><button class="btn" id="go" style="width:100%">Start hating</button></p>
     <div class="small" id="cnt"></div><div class="small" id="msg"></div>`;
   const render=()=>{
@@ -277,9 +318,10 @@ function signupForm(){
     if(!name) return ($("#msg").textContent="Pick a display name.");
     if(!email) return ($("#msg").textContent="Enter your email.");
     if(password.length<8) return ($("#msg").textContent="Password needs at least 8 characters.");
+    if(!$("#ok18").checked) return ($("#msg").textContent="You must be 18 or older and accept the Terms and Privacy Policy.");
     $("#go").disabled=true; $("#msg").textContent="Creating account…";
     const { data, error } = await sb.auth.signUp({ email, password,
-      options:{ data:{ display_name:name, hates:[...pick] }, emailRedirectTo: location.origin } });
+      options:{ data:{ display_name:name, hates:[...pick], over18:true, terms_accepted_at:new Date().toISOString() }, emailRedirectTo: location.origin } });
     if(error){ $("#go").disabled=false; return ($("#msg").textContent=errMsg(error)); }
     if(data.session){ pick=new Set(); return start(); }
     $("#authbox").innerHTML = `<h3 style="margin:0 0 8px">Check your email</h3><p>We sent a confirmation link to <b>${esc(email)}</b>. Click it, then come back and log in.</p>`;
@@ -296,6 +338,7 @@ function home(){
       <div class="card"><h3>Your hates</h3><div id="myh"></div>
         <div class="row"><input type="text" id="nh" placeholder="Hate something new…" maxlength="40"><button class="btn" id="nhb">+</button></div>
         <p class="small">Remove a hate and everyone who only shared that one disappears from your life. Just like real life, but faster.</p>
+        <p class="small"><a href="#" id="delacct">Delete my account</a></p>
       </div>
       <div class="card"><h3>Hate trends</h3><div id="trend"></div></div>
     </aside>
@@ -309,10 +352,22 @@ function home(){
     </section>
     <aside class="side"><div class="card"><h3>People who hate like you</h3><div id="mt"></div></div>
       <div class="card"><h3>Not shown</h3><div id="ns"></div></div>
-      <div class="card ad" id="ad" hidden></div></aside>
+      <div class="card ad" id="ad" hidden></div>
+      <div class="card ad" id="adn" hidden></div></aside>
   </main>`;
 
   $("#out").onclick=async()=>{await sb.auth.signOut();me=null;pick=new Set();route()};
+  $("#delacct").onclick=e=>{
+    e.preventDefault();
+    const o=modal(`<h3 style="margin:0 0 8px">Delete your account?</h3><p>This permanently deletes your account, hates, posts and comments. It can't be undone.</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="dn">Cancel</button><button class="btn" id="dy" style="background:var(--red)">Delete everything</button></div>`);
+    o.querySelector("#dn").onclick=()=>o.remove();
+    o.querySelector("#dy").onclick=async()=>{
+      const {error}=await sb.rpc("delete_my_account");
+      o.remove();
+      if(error)return toast(errMsg(error));
+      await sb.auth.signOut();me=null;pick=new Set();toast("Account deleted.");route();
+    };
+  };
 
   const addHateLabel=async v=>{
     v=v.trim();if(!v)return false;
