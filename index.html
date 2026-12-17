@@ -28,6 +28,10 @@ main{max-width:1060px;margin:16px auto;padding:0 12px;display:grid;grid-template
 .chip.tag{background:#e7ecf7;border-color:#c5d1ec;color:var(--blue)}
 .chip button{border:0;background:none;color:inherit;padding:0 0 0 2px;font-size:14px}
 .chip.pick{cursor:pointer;user-select:none}
+.chip.mine[data-t]{cursor:pointer}
+.chip.mine.sel{background:var(--red);border-color:var(--red);color:#fff}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px}
+.mini{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 8px;font-size:12px;cursor:pointer;color:var(--blue)}
 .chip.pick.on{background:var(--red);border-color:var(--red);color:#fff}
 .btn{background:var(--blue2);color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600}
 .btn:hover{background:var(--blue)}
@@ -118,6 +122,7 @@ function errMsg(e){
   const i = m.indexOf("hatebook_rule:");
   if (i >= 0) return m.slice(i + 14).trim();
   if (/function .*does not exist|schema cache|Could not find the function/i.test(m)) return "The database isn't set up yet. Run upgrade.sql in Supabase.";
+  if (/duplicate key|already exists/i.test(m)) return "You already did that.";
   return m;
 }
 
@@ -150,6 +155,7 @@ function showBlock(b){
 /* ---------- state ---------- */
 let me = null;            // {id,name,is_mod,is_banned,hates:[]}
 let feed = [], matches = [], comments = {};
+let trends = [], hiddenCount = null, topic = null;   // topic: null = not chosen yet
 const openC = new Set();
 let pick = new Set(), authTab = "signup";
 
@@ -281,22 +287,28 @@ function home(){
       <div id="feed"><div class="empty">Loading…</div></div>
     </section>
     <aside class="side"><div class="card"><h3>People who hate like you</h3><div id="mt"></div></div>
-      <div class="card"><h3>Not shown</h3><p class="small">Everyone who doesn't hate anything you hate is hidden from you, and you from them. Good riddance.</p></div></aside>
+      <div class="card"><h3>Not shown</h3><div id="ns"></div></div></aside>
   </main>`;
 
   $("#out").onclick=async()=>{await sb.auth.signOut();me=null;pick=new Set();route()};
 
-  const addHate=async()=>{
-    const v=$("#nh").value.trim();if(!v)return;
-    const b=badHate(v);if(b)return showBlock(b);
-    if(me.hates.some(h=>norm(h)===norm(v)))return toast("You already hate that.");
+  const addHateLabel=async v=>{
+    v=v.trim();if(!v)return false;
+    const b=badHate(v);if(b){showBlock(b);return false}
+    if(me.hates.some(h=>norm(h)===norm(v))){toast("You already hate that.");return false}
     const {error}=await sb.from("hates").insert({user_id:me.id,label:v.slice(0,40)});
-    if(error)return toast(errMsg(error));
-    $("#nh").value="";await refresh();
+    if(error){toast(errMsg(error));return false}
+    await refresh();return true;
   };
+  const addHate=async()=>{ if(await addHateLabel($("#nh").value)) $("#nh").value=""; };
+  const addFromList=async e=>{const b=e.target.closest("[data-add]");if(b)await addHateLabel(b.dataset.add)};
+  $("#trend").onclick=addFromList;$("#ns").onclick=addFromList;
+  $("#pt").onchange=e=>{topic=e.target.value};
   $("#nhb").onclick=addHate;$("#nh").onkeydown=e=>{if(e.key==="Enter")addHate()};
 
   $("#myh").onclick=async e=>{
+    const t=e.target.closest("[data-t]");
+    if(t&&!e.target.closest("button")){topic=t.dataset.t;$("#pt").value=topic;$("#px").focus();draw();return}
     const r=e.target.dataset.r;if(r==null)return;
     const {error}=await sb.from("hates").delete().eq("user_id",me.id).eq("label",r);
     if(error)return toast(errMsg(error));
@@ -346,10 +358,13 @@ function home(){
 }
 
 async function refresh(){
-  const [f,m,h]=await Promise.all([
+  const [f,m,h,t,n]=await Promise.all([
     sb.rpc("get_feed"), sb.rpc("get_matches"),
-    sb.from("hates").select("label").eq("user_id",me.id).order("label")
+    sb.from("hates").select("label").eq("user_id",me.id).order("label"),
+    sb.rpc("get_trends"), sb.rpc("get_hidden_count")
   ]);
+  // trends / hidden count are nice-to-have: never block the feed if upgrade2.sql isn't run yet
+  trends=t.error?[]:(t.data||[]);hiddenCount=n.error?null:Number(n.data);
   const err=f.error||m.error||h.error;
   if(err){$("#feed").innerHTML=`<div class="notice">${esc(errMsg(err))}</div>`;return}
   feed=f.data||[];matches=m.data||[];me.hates=(h.data||[]).map(x=>x.label);
@@ -363,14 +378,24 @@ async function refresh(){
 }
 
 function draw(){
-  $("#myh").innerHTML=me.hates.map(h=>`<span class="chip mine">${esc(h)}<button data-r="${esc(h)}" title="Stop hating">×</button></span>`).join("")||`<span class="small">You hate nothing. Suspicious.</span>`;
-  $("#pt").innerHTML=`<option value="">No topic</option>`+me.hates.map(h=>`<option>${esc(h)}</option>`).join("");
+  if(topic===null||(topic&&!me.hates.includes(topic)))topic=me.hates[0]||"";   // smart default: your first hate
+  $("#myh").innerHTML=me.hates.map(h=>`<span class="chip mine ${h===topic?"sel":""}" data-t="${esc(h)}" title="Post about this">${esc(h)}<button data-r="${esc(h)}" title="Stop hating">×</button></span>`).join("")||`<span class="small">You hate nothing. Suspicious.</span>`;
+  $("#pt").innerHTML=`<option value="">Just generally annoyed</option>`+me.hates.map(h=>`<option ${h===topic?"selected":""}>${esc(h)}</option>`).join("");
+  if(topic==="")$("#pt").value="";
   $("#mt").innerHTML=matches.length?matches.map(x=>`<div class="match">${av(x.m_name,"sm")}<div class="info"><div class="n">${esc(x.m_name)}</div>
     <div class="sh">Both hate: ${x.m_shared.map(esc).join(", ")}</div><div class="bar-pct"><i style="width:${Math.max(x.m_pct,6)}%"></i></div></div></div>`).join("")
     :`<div class="empty">Nobody hates what you hate yet. A rare and lonely achievement.</div>`;
   $("#feed").innerHTML=feed.length?feed.map(postHTML).join(""):`<div class="card empty">Nothing here yet. Post something you hate, or add more hates on the left to find your people.</div>`;
-  const counts={};feed.forEach(p=>{if(p.f_topic)counts[p.f_topic]=(counts[p.f_topic]||0)+Number(p.f_hates)+1});
-  $("#trend").innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([t,c],i)=>`<div style="margin-bottom:6px"><b>${i+1}.</b> ${esc(t)} <span class="small">· ${c} haters</span></div>`).join("")||`<span class="small">Nothing trending. Everyone's calm. Disgusting.</span>`;
+  const mineSet=new Set(me.hates.map(norm));
+  $("#trend").innerHTML=trends.length?trends.map((x,i)=>`<div class="trow"><span><b>${i+1}.</b> ${esc(x.label)} <span class="small">· ${Number(x.n)} haters</span></span>${mineSet.has(norm(x.label))?`<span class="small">you too</span>`:`<button class="mini" data-add="${esc(x.label)}" title="I hate this too">+ me too</button>`}</div>`).join("")
+    :`<span class="small">Nothing trending. Everyone's calm. Disgusting.</span>`;
+  const sug=trends.filter(x=>!mineSet.has(norm(x.label))).slice(0,3);
+  $("#ns").innerHTML=(hiddenCount===null
+      ?`<p class="small">Everyone who doesn't hate anything you hate is hidden from you, and you from them. Good riddance.</p>`
+      :hiddenCount>0
+        ?`<p class="small"><b>${hiddenCount}</b> ${hiddenCount===1?"person is":"people are"} happily enjoying things you hate. You'll never meet them. Good riddance.</p>`
+        :`<p class="small">Nobody is hidden from you yet. Everyone here hates something you hate. Suspiciously harmonious.</p>`)
+    +(sug.length?`<p class="small" style="margin:8px 0 4px">Hate one of these to find more of your people:</p>`+sug.map(x=>`<span class="chip pick" data-add="${esc(x.label)}">+ ${esc(x.label)}</span>`).join(""):"");
 }
 
 function postHTML(p){
