@@ -406,6 +406,7 @@ function home(){
     const b=e.target.closest("button[data-a]");if(!b)return;
     const id=b.dataset.p,a=b.dataset.a;
     if(a==="report")return reportModal(id,b.dataset.c||null);
+    if(a==="mod")return modActionModal(id,b.dataset.c||null);
     if(a==="hate"){
       const p=feed.find(x=>x.f_id===id);if(!p)return;
       const {error}=p.f_mine
@@ -481,11 +482,30 @@ function postHTML(p){
   return `<div class="card post"><div class="head">${av(p.f_name)}<div><div class="name">${esc(p.f_name)}${mine?"":` <span class="chip tag" style="margin:0 0 0 4px">${p.f_shared} shared hate${p.f_shared===1?"":"s"}</span>`}</div><div class="meta">${ago(p.f_created)} · hating on ${p.f_topic?esc(p.f_topic):"life in general"}</div></div></div>
   <div class="body">${esc(p.f_body)}</div>
   <div class="stats"><span>👎 ${Number(p.f_hates)}${p.f_mine?" (including you)":""}</span><span>${cms.length} comment${cms.length===1?"":"s"}</span></div>
-  <div class="acts"><button class="${p.f_mine?"on":""}" data-a="hate" data-p="${p.f_id}">👎 Hate</button><button data-a="cm" data-p="${p.f_id}">💬 Whine</button>${mine?"":`<button data-a="report" data-p="${p.f_id}" title="Report this post">⚑ Report</button>`}</div>
+  <div class="acts"><button class="${p.f_mine?"on":""}" data-a="hate" data-p="${p.f_id}">👎 Hate</button><button data-a="cm" data-p="${p.f_id}">💬 Whine</button>${mine?"":`<button data-a="report" data-p="${p.f_id}" title="Report this post">⚑ Report</button>`}${me.is_mod&&!mine?`<button data-a="mod" data-p="${p.f_id}" title="Moderator action" style="color:var(--red)">🔨 Mod</button>`:""}</div>
   <div class="comments" id="c-${p.f_id}" ${open?"":"hidden"}>
-    ${cms.map(c=>`<div class="comment">${c.c_author===me.id?"":`<button class="rp" data-a="report" data-p="${p.f_id}" data-c="${c.c_id}" title="Report comment">⚑</button>`}<b>${esc(c.c_name)}</b>${esc(c.c_body)}</div>`).join("")}
+    ${cms.map(c=>`<div class="comment">${c.c_author===me.id?"":`<button class="rp" data-a="report" data-p="${p.f_id}" data-c="${c.c_id}" title="Report comment">⚑</button>`}${me.is_mod&&c.c_author!==me.id?`<button class="rp" data-a="mod" data-p="${p.f_id}" data-c="${c.c_id}" title="Moderator action" style="color:var(--red)">🔨</button>`:""}<b>${esc(c.c_name)}</b>${esc(c.c_body)}</div>`).join("")}
     <div class="row" style="margin-top:6px"><input type="text" data-p="${p.f_id}" placeholder="Agree angrily…" maxlength="200"><button class="btn" data-a="send" data-p="${p.f_id}">Send</button></div>
   </div></div>`;
+}
+
+function modActionModal(postId,commentId){
+  if(!me.is_mod)return;
+  const p=feed.find(x=>x.f_id===postId);if(!p)return;
+  const c=commentId?(comments[postId]||[]).find(x=>x.c_id===commentId):null;
+  const who=c?c.c_name:p.f_name, txt=c?c.c_body:p.f_body;
+  const o=modal(`<h3 style="margin:0 0 8px">Moderator action</h3>
+    <div class="small" style="margin-bottom:10px">${esc(who)}: “${esc(txt.slice(0,160))}”</div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" id="mc">Cancel</button><button class="btn red" id="mr">Remove ${c?"comment":"post"}</button><button class="btn red" id="mb">Remove + ban ${esc(who)}</button></div>`);
+  const go=async ban=>{
+    const {error}=await sb.rpc("mod_remove",{p_post:c?null:postId,p_comment:c?commentId:null,p_ban:ban});
+    o.remove();
+    if(error)return toast(errMsg(error));
+    toast(ban?"Removed and banned.":"Removed.");refresh();
+  };
+  o.querySelector("#mc").onclick=()=>o.remove();
+  o.querySelector("#mr").onclick=()=>go(false);
+  o.querySelector("#mb").onclick=()=>go(true);
 }
 
 function reportModal(postId,commentId){
@@ -517,7 +537,7 @@ function reportModal(postId,commentId){
 async function modPage(){
   shell(`<div class="page"><h1>Moderation queue</h1><div class="empty">Loading…</div></div>`);
   if(!me.is_mod)return shell(`<div class="page"><h1>Moderation queue</h1><div class="notice">Moderators only.</div></div>`);
-  const [q,st]=await Promise.all([sb.rpc("get_mod_queue"),sb.from("reports").select("status")]);
+  const [q,st,us]=await Promise.all([sb.rpc("get_mod_queue"),sb.from("reports").select("status"),sb.rpc("mod_list_users")]);
   if(q.error)return shell(`<div class="page"><h1>Moderation queue</h1><div class="notice">${esc(errMsg(q.error))}</div></div>`);
   const tally={open:0,dismissed:0,removed:0,banned:0};(st.data||[]).forEach(r=>{tally[r.status]=(tally[r.status]||0)+1});
   const items=q.data||[];
@@ -526,7 +546,28 @@ async function modPage(){
     <div id="q">${items.length?items.map(r=>`<div class="card"><div class="small">${esc(REASONS[r.q_reason]||r.q_reason)} · reported by ${esc(r.q_reporter)} · ${ago(r.q_created)}${r.q_comment?" · comment":""}</div>
       <div class="post"><div class="head" style="margin-top:8px">${av(r.q_author_name,"sm")}<b>${esc(r.q_author_name)}</b></div><div class="body">${esc(r.q_text)}</div></div>
       ${r.q_note?`<div class="small">Note: ${esc(r.q_note)}</div>`:""}
-      <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost" data-r="${r.q_id}" data-do="dismissed">Dismiss</button><button class="btn red" data-r="${r.q_id}" data-do="removed">Remove</button><button class="btn red" data-r="${r.q_id}" data-do="banned">Remove + ban author</button></div></div>`).join(""):`<div class="card empty">Queue is clear. Everyone is hating responsibly.</div>`}</div></div>`);
+      <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn ghost" data-r="${r.q_id}" data-do="dismissed">Dismiss</button><button class="btn red" data-r="${r.q_id}" data-do="removed">Remove</button><button class="btn red" data-r="${r.q_id}" data-do="banned">Remove + ban author</button></div></div>`).join(""):`<div class="card empty">Queue is clear. Everyone is hating responsibly.</div>`}</div>
+    <h2 style="margin-top:24px">Users</h2>
+    <input type="text" id="us" placeholder="Search users by name" style="margin-bottom:8px">
+    <div id="ul"></div></div>`);
+  const users=us.error?null:(us.data||[]);
+  const drawUsers=()=>{
+    const ul=$("#ul");if(!ul)return;
+    if(!users){ul.innerHTML=`<div class="notice">${esc(errMsg(us.error))} (run upgrade7.sql in Supabase)</div>`;return}
+    const t=($("#us").value||"").toLowerCase();
+    ul.innerHTML=users.filter(x=>x.u_name.toLowerCase().includes(t)).map(x=>`<div class="card row" style="align-items:center;margin-bottom:6px">${av(x.u_name,"sm")}<span style="flex:1;margin-left:8px"><b>${esc(x.u_name)}</b> <span class="small">${x.u_mod?"moderator · ":""}${x.u_banned?"banned · ":""}${Number(x.u_posts)} live posts · joined ${ago(x.u_created)}</span></span>${x.u_mod?"":`<button class="btn ${x.u_banned?"ghost":"red"}" data-u="${x.u_id}" data-ban="${x.u_banned?0:1}">${x.u_banned?"Unban":"Ban"}</button>`}</div>`).join("")||`<div class="small">No users match.</div>`;
+  };
+  drawUsers();
+  $("#us").oninput=drawUsers;
+  $("#ul").onclick=async e=>{
+    const b=e.target.closest("button[data-u]");if(!b)return;
+    const ban=b.dataset.ban==="1",u=users.find(x=>x.u_id===b.dataset.u);if(!u)return;
+    if(ban&&!confirm("Ban "+u.u_name+"? All of their posts and comments disappear.\n"))return;
+    b.disabled=true;
+    const {error}=await sb.rpc("mod_set_ban",{p_user:u.u_id,p_banned:ban});
+    if(error){b.disabled=false;return toast(errMsg(error))}
+    u.u_banned=ban;toast(ban?"Banned.":"Unbanned.");drawUsers();
+  };
   const qe=$("#q");if(qe)qe.onclick=async e=>{
     const b=e.target.closest("button[data-do]");if(!b)return;
     b.disabled=true;
